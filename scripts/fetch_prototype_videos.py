@@ -313,6 +313,124 @@ def extract_matching_videos(
     return extracted
 
 
+def extract_stratified_videos(
+    archive_name: str,
+    urls: List[str],
+    bucket_candidates: Dict[str, Dict[str, Path]],
+    bucket_targets: Dict[str, int],
+    max_file_mb: float = 150.0,
+    max_headers_scan: int = 3000,
+    hf_token: Optional[str] = None,
+) -> Dict[str, List[Path]]:
+    """Single-pass HTTP Range tar scan extracting up to bucket_targets[bucket] MP4s per bucket."""
+    extracted: Dict[str, List[Path]] = {b: [] for b in bucket_targets}
+    extracted_stems: Set[str] = set()
+    stem_to_bucket_dest: Dict[str, Tuple[str, Path]] = {}
+
+    for bucket, cand_map in bucket_candidates.items():
+        for stem, dest in cand_map.items():
+            if dest.exists() and dest.stat().st_size > 10_000:
+                if stem not in extracted_stems:
+                    extracted[bucket].append(dest)
+                    extracted_stems.add(stem)
+            elif stem not in stem_to_bucket_dest:
+                stem_to_bucket_dest[stem] = (bucket, dest)
+
+    def _all_done() -> bool:
+        return all(len(extracted[b]) >= tgt for b, tgt in bucket_targets.items())
+
+    if _all_done():
+        print(f"[{archive_name}] All stratified buckets already satisfied on disk.")
+        return extracted
+
+    status_str = ", ".join(f"{b}={len(extracted[b])}/{tgt}" for b, tgt in bucket_targets.items())
+    print(f"[{archive_name}] Probing archive ({len(urls)} part(s)) | start: {status_str} ...")
+    reader = RemoteMultiPartTar(urls, hf_token=hf_token)
+
+    offset = 0
+    scanned = 0
+    zero_blocks = 0
+    pending_longname: Optional[str] = None
+    pending_pax_path: Optional[str] = None
+    max_bytes = int(max_file_mb * 1024 * 1024)
+    seen_dirs: Set[str] = set()
+
+    try:
+        while offset + 512 <= reader.total_size and not _all_done() and scanned < max_headers_scan:
+            hdr = reader.read_bytes(offset, 512)
+            if len(hdr) < 512:
+                break
+            if hdr == b"\x00" * 512:
+                zero_blocks += 1
+                offset += 512
+                if zero_blocks >= 2:
+                    break
+                continue
+            zero_blocks = 0
+
+            try:
+                info = tarfile.TarInfo.frombuf(hdr, encoding="utf-8", errors="surrogateescape")
+            except Exception as exc:
+                print(f"  [WARN] Tar header parse error at offset {offset}: {exc}")
+                break
+
+            data_offset = offset + 512
+            padded_size = ((info.size + 511) // 512) * 512
+            next_offset = data_offset + padded_size
+
+            if info.type == tarfile.GNUTYPE_LONGNAME:
+                raw_name = reader.read_bytes(data_offset, info.size)
+                pending_longname = raw_name.rstrip(b"\x00").decode("utf-8", errors="ignore")
+                offset = next_offset
+                continue
+            if info.type == tarfile.XHDTYPE:
+                raw_pax = reader.read_bytes(data_offset, info.size)
+                pax = _parse_pax_headers(raw_pax)
+                if "path" in pax:
+                    pending_pax_path = pax["path"]
+                offset = next_offset
+                continue
+
+            member_name = pending_pax_path or pending_longname or info.name
+            pending_longname = None
+            pending_pax_path = None
+            scanned += 1
+
+            parts = [p for p in Path(member_name).parts if p not in (".", "src_videos")]
+            if parts and parts[0] not in seen_dirs:
+                seen_dirs.add(parts[0])
+                print(f"  [DIR] Entering '{parts[0]}' at header #{scanned} ({offset / (1024 ** 3):.2f} GB)")
+
+            if info.isfile() and member_name.lower().endswith(".mp4"):
+                stem = Path(member_name).stem
+                if stem in stem_to_bucket_dest and stem not in extracted_stems:
+                    bucket, dest = stem_to_bucket_dest[stem]
+                    if len(extracted[bucket]) < bucket_targets[bucket]:
+                        if info.size > max_bytes:
+                            print(
+                                f"  [SKIP-LARGE:{bucket}] {member_name} ({info.size / (1024 * 1024):.1f} MB > {max_file_mb:.0f} MB)"
+                            )
+                        else:
+                            t0 = time.time()
+                            reader.download_range_to_file(data_offset, info.size, dest)
+                            dt = max(0.01, time.time() - t0)
+                            mb = info.size / (1024 * 1024)
+                            extracted[bucket].append(dest)
+                            extracted_stems.add(stem)
+                            print(
+                                f"  [OK {bucket} {len(extracted[bucket])}/{bucket_targets[bucket]}] "
+                                f"{dest.name} ({mb:.1f} MB in {dt:.1f}s, {mb / dt:.1f} MB/s) [scanned={scanned}]"
+                            )
+
+            offset = next_offset
+    finally:
+        reader.close()
+
+    done_str = ", ".join(f"{b}={len(extracted[b])}/{tgt}" for b, tgt in bucket_targets.items())
+    print(f"[{archive_name}] Done: {done_str} (scanned {scanned} headers, offset {offset / (1024 ** 3):.2f} GB).")
+    return extracted
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Selectively fetch prototype MP4 videos via HTTP Range tar seek.")
     parser.add_argument("--lvb", type=str, default="raw_sources/longvideobench/lvb_val.json")
@@ -320,6 +438,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--ovo", type=str, default="raw_sources/ovo_bench/ovo_bench_new.json")
     parser.add_argument("--out", type=str, default="ov25_benchmark_proto", help="Prototype directory (videos go under <out>/videos)")
     parser.add_argument("--per-source", type=int, default=15, help="Target videos per source benchmark (default 15)")
+    parser.add_argument("--ovo-s1", type=int, default=None, help="OVO-Bench S1 Real-Time video quota")
+    parser.add_argument("--ovo-s2", type=int, default=None, help="OVO-Bench S2 Backward Memory video quota")
+    parser.add_argument("--ovo-s3", type=int, default=None, help="OVO-Bench S3 Proactive Trigger video quota")
     parser.add_argument("--max-file-mb", type=float, default=150.0, help="Skip oversized single MP4s above this MB limit")
     parser.add_argument("--train-exclude-ids", type=str, default=None, help="Optional OV25 train exclusion IDs")
     parser.add_argument(
@@ -404,22 +525,47 @@ def main() -> None:
             )
             total_ready += len(got)
 
-    # 4) OVO-Bench (src_videos.tar.partaa .. ae)
+    # 4) OVO-Bench (src_videos.tar.partaa .. ae), stratified across S1/S2/S3
     if "ovo_bench" in args.sources and by_src["ovo_bench"]:
-        cand = {v.source_orig_id: out_dir / v.video_path for v in by_src["ovo_bench"]}
         ovo_parts = [
             f"https://huggingface.co/datasets/JoeLeelyf/OVO-Bench/resolve/main/src_videos.tar.parta{c}"
             for c in "abcde"
         ]
-        got = extract_matching_videos(
+        # Map each OVO video to its primary capability (prioritize S3 > S2 > S1 for balanced coverage)
+        vid_by_id = {v.video_id: v for v in by_src["ovo_bench"]}
+        caps_by_vid: Dict[str, Set[str]] = {}
+        for sess in qc.track3_sessions:
+            if sess.video_id in vid_by_id:
+                caps_by_vid.setdefault(sess.video_id, set()).add(sess.capability)
+
+        bucket_cands: Dict[str, Dict[str, Path]] = {
+            "S1_realtime": {},
+            "S2_backward": {},
+            "S3_proactive": {},
+        }
+        for vid_id, caps in caps_by_vid.items():
+            v = vid_by_id[vid_id]
+            dest = out_dir / v.video_path
+            if "S3_proactive_trigger" in caps:
+                bucket_cands["S3_proactive"][v.source_orig_id] = dest
+            elif "S2_backward_memory" in caps:
+                bucket_cands["S2_backward"][v.source_orig_id] = dest
+            else:
+                bucket_cands["S1_realtime"][v.source_orig_id] = dest
+
+        s1_q = args.ovo_s1 if args.ovo_s1 is not None else max(1, args.per_source // 3)
+        s2_q = args.ovo_s2 if args.ovo_s2 is not None else max(1, args.per_source // 3)
+        s3_q = args.ovo_s3 if args.ovo_s3 is not None else max(1, args.per_source - s1_q - s2_q)
+
+        got_map = extract_stratified_videos(
             "ovo_bench",
             ovo_parts,
-            cand,
-            target_count=args.per_source,
+            bucket_cands,
+            bucket_targets={"S1_realtime": s1_q, "S2_backward": s2_q, "S3_proactive": s3_q},
             max_file_mb=args.max_file_mb,
-            max_headers_scan=1200,
+            max_headers_scan=3000,
         )
-        total_ready += len(got)
+        total_ready += sum(len(paths) for paths in got_map.values())
 
     print(f"\n[SUMMARY] Total real prototype MP4 videos ready under {out_dir / 'videos'}: {total_ready}")
 
