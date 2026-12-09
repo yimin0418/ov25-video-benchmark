@@ -22,7 +22,7 @@
   {
     "version": 1.0,
     "idx": 103,
-    "task": "evs",
+    "task": "vhd",
     "source": "sports",
     "video": "sports/match_clip_02.mp4",
     "duration": 420.0,

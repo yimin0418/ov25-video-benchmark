@@ -113,6 +113,51 @@ class TestOV25BenchmarkPrototype(unittest.TestCase):
         self.assertAlmostEqual(rec, 2.0 / 3.0)
         self.assertAlmostEqual(f1, 2.0 / 3.0)
 
+    def test_native_ovo_far_formats(self) -> None:
+        """Verify native OVO-Bench CRR, SSR, and REC schemas convert cleanly & pass QC."""
+        native_rows = [
+            {
+                "id": 1468,
+                "task": "CRR",
+                "video": "MovieNet/tt0048028.mp4",
+                "question": "What action does the woman take toward the black car?",
+                "answer": "She walks past the car.",
+                "ask_time": 297,
+                "clue_time": 308,
+                "test_info": [
+                    {"realtime": 297, "type": 0},
+                    {"realtime": 310, "type": 1},
+                    {"realtime": 318, "type": 1},
+                ],
+            },
+            {
+                "id": 1516,
+                "task": "SSR",
+                "video": "COIN/xZecGPPhbHE.mp4",
+                "tutorial": "PutOnHairExtensions",
+                "all_steps": ["pull up hair", "put on extensions", "comb hair"],
+                "start_time": [25, 90, 200],
+                "end_time": [35, 110, 220],
+            },
+            {
+                "id": 1558,
+                "task": "REC",
+                "video": "perception_test/video_4017.mp4",
+                "activity": "breaking something",
+                "start_times": [20, 190],
+                "end_times": [30, 205],
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            p = Path(tmpdir) / "ovo_native.json"
+            p.write_text(json.dumps(native_rows), encoding="utf-8")
+            vids, sess = adapt_ovo_bench(p)
+            self.assertEqual(len(vids), 3)
+            self.assertEqual(len(sess), 3)
+            qc = run_step1_qc(vids, [], [], sess)
+            self.assertEqual(len(qc.track3_sessions), 3)
+            self.assertEqual(qc.summary["rejected_by_reason"], {})
+
     def test_cli_build_and_evaluate_end_to_end(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             out_dir = Path(tmpdir) / "proto"

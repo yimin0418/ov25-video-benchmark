@@ -54,14 +54,18 @@ python3 scripts/evaluate_predictions.py \
 
 ### 3. 拉取真实开源基准元数据并构建 30~50 视频原型
 ```bash
-# 先预览 HuggingFace 下载命令（或 pip install huggingface_hub 后去掉 --dry-run 直接下载）
-python3 scripts/download_prototype_sources.py --dry-run
+# 免认证直接拉取 E.T. Bench + OVO-Bench 标注 JSON（~5.7 MB，零外部依赖）
+python3 scripts/download_prototype_sources.py --sources et_bench ovo_bench
+
+# LongVideoBench 在 HF 上为 gated: auto，先在页面点一下 Agree 后带 HF_TOKEN 拉取：
+# https://huggingface.co/datasets/longvideobench/LongVideoBench
+HF_TOKEN=hf_xxx python3 scripts/download_prototype_sources.py --sources longvideobench
 
 # 构建原型（按 3-10 min 过滤，每源先抽 15 条视频）
 python3 scripts/build_prototype.py \
   --lvb raw_sources/longvideobench/lvb_val.json \
   --etbench raw_sources/et_bench/etbench_txt_v1.0.json \
-  --ovo raw_sources/ovo_bench/data/ovo_bench_new.json \
+  --ovo raw_sources/ovo_bench/ovo_bench_new.json \
   --max-videos-per-source 15 \
   --out ov25_benchmark_proto \
   --export-flat

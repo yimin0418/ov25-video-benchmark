@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import random
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Dict, Iterable, List, Optional, Set, Tuple, Union
 
 from ..schema import GroundTruth, OfflineSample, QCMeta, VideoMeta
 from .base import load_json_or_jsonl, make_video_id, normalize_options, parse_intervals, parse_time_to_sec
 
-# E.T. Bench official 12 task abbreviations
-_GROUNDING_TASKS = {"tvg", "epm", "tal", "evs", "vhd", "dvc", "slc", "tem"}
-_MCQ_TASKS = {"rar", "eca", "rvq", "gvq"}
+# Default tasks suited for Track 2 Event Localization & Grounded QA
+# (excludes full-video dense captioning/summarization: dvc, slc, evs unless explicitly enabled)
+DEFAULT_GROUNDING_TASKS: Set[str] = {"tvg", "epm", "tal", "vhd", "tem", "rar", "eca", "rvq", "gvq"}
+_PURE_GROUNDING_TASKS: Set[str] = {"tvg", "epm", "tal", "evs", "vhd", "dvc", "slc", "tem"}
 
 
 def _extract_et_targets(row: Dict) -> Tuple[List[List[float]], Optional[float]]:
@@ -42,11 +43,13 @@ def adapt_et_bench(
     max_duration_sec: float = 600.0,
     max_videos: Optional[int] = None,
     max_samples_per_video: int = 3,
+    allowed_tasks: Optional[Iterable[str]] = None,
     point_tolerance_sec: float = 2.0,
     seed: int = 42,
 ) -> Tuple[List[VideoMeta], List[OfflineSample]]:
     """Parse E.T. Bench JSON (etbench_txt_v1.0.json) into Track 2 VideoMeta + OfflineSample lists."""
     rows = load_json_or_jsonl(annotation_path)
+    task_filter = {t.lower() for t in allowed_tasks} if allowed_tasks is not None else DEFAULT_GROUNDING_TASKS
 
     by_video: Dict[str, List[Dict]] = {}
     for row in rows:
@@ -57,7 +60,7 @@ def adapt_et_bench(
         if not raw_video_rel:
             continue
         task = str(row.get("task", "")).strip().lower()
-        if task and task not in _GROUNDING_TASKS and task not in _MCQ_TASKS:
+        if task and task not in task_filter:
             continue
         by_video.setdefault(raw_video_rel, []).append(row)
 
@@ -100,14 +103,13 @@ def adapt_et_bench(
 
             spans, point_ts = _extract_et_targets(row)
             is_negative = bool(row.get("is_negative", False)) or (
-                not spans and point_ts is None and task in _GROUNDING_TASKS
+                not spans and point_ts is None and task in _PURE_GROUNDING_TASKS
             )
 
             raw_opts = row.get("o") or row.get("options")
             raw_ans = row.get("p") if row.get("p") is not None else row.get("answer")
 
             if raw_opts and raw_ans is not None:
-                # Grounded QA (MCQ + temporal clue)
                 try:
                     options, answer_letter, _ = normalize_options(raw_opts, raw_ans)
                 except ValueError:
@@ -151,12 +153,13 @@ def adapt_et_bench(
                     is_negative=False,
                 )
 
+            # Note: E.T. Bench `idx` is unique only within each (task, source) pair
             samples.append(
                 OfflineSample(
-                    sample_id=f"ov25_t2_etb_{src_idx}",
+                    sample_id=f"ov25_t2_etb_{task}_{source_sub}_{src_idx}",
                     video_id=vid_id,
                     source_benchmark="et_bench",
-                    source_sample_id=src_idx,
+                    source_sample_id=f"{task}_{source_sub}_{src_idx}",
                     track="grounding",
                     capability=capability,
                     qa_format=qa_format,
