@@ -158,6 +158,38 @@ class TestOV25BenchmarkPrototype(unittest.TestCase):
             self.assertEqual(len(qc.track3_sessions), 3)
             self.assertEqual(qc.summary["rejected_by_reason"], {})
 
+    def test_lvb_subtitle_filter(self) -> None:
+        """Verify subtitle-dependent LongVideoBench questions are dropped under visual_only=True."""
+        rows = [
+            {
+                "id": "sub_0",
+                "video_id": "v_sub",
+                "duration": 300.0,
+                "question_category": "TOS",
+                "question": "Which subtitles appear at the same time as the man on stage?",
+                "candidates": ["a", "b", "c", "d"],
+                "correct_choice": 0,
+            },
+            {
+                "id": "vis_0",
+                "video_id": "v_vis",
+                "duration": 300.0,
+                "question_category": "SAA",
+                "question": "After the meat is placed into the pot, what color does the broth become?",
+                "candidates": ["Red", "White", "Brown", "Clear"],
+                "correct_choice": 2,
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            p = Path(tmpdir) / "lvb_sub.json"
+            p.write_text(json.dumps(rows), encoding="utf-8")
+            _, vis_only = adapt_longvideobench(p, visual_only=True)
+            _, with_sub = adapt_longvideobench(p, visual_only=False)
+            self.assertEqual(len(vis_only), 1)
+            self.assertEqual(vis_only[0].capability, "L2_physical_state")
+            self.assertEqual(len(with_sub), 2)
+            self.assertTrue(any(s.requires_audio for s in with_sub))
+
     def test_cli_build_and_evaluate_end_to_end(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             out_dir = Path(tmpdir) / "proto"

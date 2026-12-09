@@ -26,6 +26,7 @@ _LVB_CATEGORY_MAP = {
     "SSS": "L5_temporal_compare",
     "SAA": "L2_physical_state",
     "SOS": "L2_physical_state",
+    "TAA": "L2_physical_state",
     "TOS": "L1_multi_hop",
     "T3E": "L1_multi_hop",
     "T3O": "L1_multi_hop",
@@ -47,6 +48,13 @@ def _infer_capability(question_category: str, question_text: str) -> str:
     return "L1_multi_hop"
 
 
+def _is_subtitle_dependent(row: Dict) -> bool:
+    """Detect LongVideoBench questions that explicitly require external subtitles/audio."""
+    q = str(row.get("question", "")).lower()
+    q_wo = str(row.get("question_wo_referring_query", "")).lower()
+    return "subtitle" in q or "subtitle" in q_wo
+
+
 def adapt_longvideobench(
     annotation_path: Union[str, Path],
     video_root: str = "videos/longvideobench",
@@ -54,6 +62,7 @@ def adapt_longvideobench(
     max_duration_sec: float = 600.0,
     max_videos: Optional[int] = None,
     max_samples_per_video: int = 3,
+    visual_only: bool = True,
     seed: int = 42,
 ) -> Tuple[List[VideoMeta], List[OfflineSample]]:
     """Parse LongVideoBench lvb_val.json into OV25 VideoMeta + Track 1 OfflineSample lists."""
@@ -64,6 +73,8 @@ def adapt_longvideobench(
     for row in rows:
         duration = float(row.get("duration", 0.0) or 0.0)
         if not (min_duration_sec <= duration <= max_duration_sec):
+            continue
+        if visual_only and _is_subtitle_dependent(row):
             continue
         raw_vid = str(row.get("video_id") or Path(str(row.get("video_path", ""))).stem)
         if not raw_vid:
@@ -126,7 +137,7 @@ def adapt_longvideobench(
                     track="long_video",
                     capability=capability,
                     qa_format=qa_format,
-                    requires_audio=False,
+                    requires_audio=_is_subtitle_dependent(row),
                     source_task_raw=raw_cat or None,
                     question=question,
                     options=options,
