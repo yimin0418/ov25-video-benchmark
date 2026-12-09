@@ -1,0 +1,6 @@
+# Core ov25_bench package uses Python 3.9+ stdlib only (no mandatory installs).
+# Install these only when downloading from HuggingFace or computing video pHashes.
+huggingface_hub>=0.25.0
+datasets>=2.20.0
+# opencv-python-headless>=4.9.0
+# ImageHash>=4.3.1

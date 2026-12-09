@@ -1,0 +1,2 @@
+# Sample OV25 training-set exclusion IDs
+LEAKED_TRAIN_VID_999

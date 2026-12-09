@@ -1,0 +1,65 @@
+[
+  {
+    "id": "ovo_rt_01",
+    "video": "ego_kitchen_01.mp4",
+    "duration": 360.0,
+    "domain": "egocentric",
+    "task": "ACR",
+    "realtime": 120.0,
+    "question": "What action is the person performing right now?",
+    "options": ["Washing vegetables", "Stirring soup", "Opening the oven", "Wiping the counter"],
+    "gt": "B"
+  },
+  {
+    "id": "ovo_back_01",
+    "video": "ego_kitchen_01.mp4",
+    "duration": 360.0,
+    "domain": "egocentric",
+    "task": "EPM",
+    "realtime": 290.0,
+    "evidence_interval": [80.0, 95.0],
+    "question": "Where did the person leave the metallic spatula earlier?",
+    "options": ["Next to the sink", "Inside the top drawer", "On the stove tray", "On the dining table"],
+    "gt": "A"
+  },
+  {
+    "id": "ovo_back_causal_bad",
+    "video": "ego_kitchen_01.mp4",
+    "duration": 360.0,
+    "domain": "egocentric",
+    "task": "EPM",
+    "realtime": 100.0,
+    "evidence_interval": [140.0, 155.0],
+    "question": "Causal leak sample: evidence occurs AFTER realtime query (must be rejected by QC).",
+    "options": ["Cup", "Plate", "Bowl", "Pan"],
+    "gt": "C"
+  },
+  {
+    "id": "ovo_far_pos_01",
+    "video": "assembly_07.mp4",
+    "duration": 300.0,
+    "domain": "assembly",
+    "task": "SSR",
+    "prompt_time": 5.0,
+    "question": "Alert me immediately whenever the builder drops a wheel or attaches it backwards.",
+    "test_info": [
+      {"realtime": 60.0, "type": 0},
+      {"realtime": 150.0, "type": 1, "t_earliest": 148.0, "t_ideal": 150.0, "t_latest": 156.0, "gt": "The wheel just dropped."},
+      {"realtime": 240.0, "type": 0}
+    ]
+  },
+  {
+    "id": "ovo_far_neg_01",
+    "video": "assembly_08.mp4",
+    "duration": 240.0,
+    "domain": "assembly",
+    "task": "CRR",
+    "prompt_time": 2.0,
+    "question": "Alert me immediately if the battery pack catches fire or emits smoke.",
+    "test_info": [
+      {"realtime": 60.0, "type": 0},
+      {"realtime": 140.0, "type": 0},
+      {"realtime": 220.0, "type": 0}
+    ]
+  }
+]

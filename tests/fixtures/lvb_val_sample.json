@@ -1,0 +1,69 @@
+[
+  {
+    "id": "86CxyhFV9MI_0",
+    "video_id": "86CxyhFV9MI",
+    "video_path": "86CxyhFV9MI.mp4",
+    "duration": 342.5,
+    "duration_group": 600,
+    "question_category": "T3E",
+    "topic_category": "DIY_Repair",
+    "question": "After placing the blue wrench back into the toolbox early in the video, which part does the technician tighten with it near the end?",
+    "candidates": [
+      "The left metal bracket bolt",
+      "The bottom plastic clip",
+      "The top power connector",
+      "The side cooling fan filter"
+    ],
+    "correct_choice": 0,
+    "clue_intervals": [[42.0, 56.0], [280.0, 298.0]]
+  },
+  {
+    "id": "86CxyhFV9MI_1",
+    "video_id": "86CxyhFV9MI",
+    "video_path": "86CxyhFV9MI.mp4",
+    "duration": 342.5,
+    "duration_group": 600,
+    "question_category": "TOS_COUNT",
+    "topic_category": "DIY_Repair",
+    "question": "How many times does the technician test the power switch during the repair?",
+    "candidates": ["2", "3", "4", "5"],
+    "correct_choice": 2,
+    "clue_intervals": [[90.0, 95.0], [180.0, 185.0], [260.0, 265.0], [315.0, 320.0]]
+  },
+  {
+    "id": "short_vid_0",
+    "video_id": "short_vid",
+    "video_path": "short_vid.mp4",
+    "duration": 45.0,
+    "duration_group": 60,
+    "question_category": "S2O",
+    "topic_category": "Vlog",
+    "question": "Too short video that should be filtered out by 180s min_duration.",
+    "candidates": ["Red", "Blue", "Green", "Yellow"],
+    "correct_choice": 1
+  },
+  {
+    "id": "train_leak_0",
+    "video_id": "LEAKED_TRAIN_VID_999",
+    "video_path": "LEAKED_TRAIN_VID_999.mp4",
+    "duration": 260.0,
+    "duration_group": 600,
+    "question_category": "E2O",
+    "topic_category": "Cooking",
+    "question": "Should be caught and dropped by OV25 training-set exclusion list.",
+    "candidates": ["Salt", "Pepper", "Sugar", "Oil"],
+    "correct_choice": 0
+  },
+  {
+    "id": "cross_dup_0",
+    "video_id": "SHARED_YT_DUP_001",
+    "video_path": "SHARED_YT_DUP_001.mp4",
+    "duration": 250.0,
+    "duration_group": 600,
+    "question_category": "E2O",
+    "topic_category": "Kitchen",
+    "question": "Lower priority duplicate video also present in E.T. Bench.",
+    "candidates": ["Fork", "Knife", "Spoon", "Whisk"],
+    "correct_choice": 1
+  }
+]

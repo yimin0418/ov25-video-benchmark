@@ -1,0 +1,28 @@
+# macOS / OS files
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Python caches & virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Large media & generated benchmark outputs (keep code & fixtures clean)
+raw_sources/
+ov25_benchmark/
+ov25_benchmark_proto/
+videos/
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.webm
+*.tar
+*.tar.gz
+*.zip

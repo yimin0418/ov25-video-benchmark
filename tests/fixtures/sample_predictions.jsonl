@@ -1,0 +1,11 @@
+{"sample_id": "ov25_t1_lvb_86CxyhFV9MI_0", "raw_output": "Answer: A"}
+{"sample_id": "ov25_t1_lvb_86CxyhFV9MI_1", "raw_output": "I cannot decide clearly...", "retry_raw_output": "C"}
+{"sample_id": "ov25_t2_etb_101", "raw_output": "{\"spans\": [[64.0, 86.0]]}"}
+{"sample_id": "ov25_t2_etb_102", "spans": [[46.0, 57.0], [208.0, 225.0], [10.0, 20.0]]}
+{"sample_id": "ov25_t2_etb_103", "point_timestamp": 174.5}
+{"sample_id": "ov25_t2_etb_104", "answer": "C", "spans": [[142.0, 163.0]]}
+{"sample_id": "ov25_t2_etb_105", "raw_output": "Not found in the video."}
+{"sample_id": "ov25_t3_ovo_ovo_rt_01", "answer": "B"}
+{"sample_id": "ov25_t3_ovo_ovo_back_01", "answer": "A"}
+{"sample_id": "ov25_t3_ovo_ovo_far_pos_01", "triggers": [{"timestamp_sec": 151.0, "text": "Warning: the wheel dropped!"}]}
+{"sample_id": "ov25_t3_ovo_ovo_far_neg_01", "triggers": []}
