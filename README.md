@@ -22,6 +22,8 @@
 ├── scripts/
 │   ├── download_prototype_sources.py    # 拉取首批 3 个原型基准的标注 JSON（~7 MB）
 │   ├── fetch_prototype_videos.py        # 通过 HTTP Range 精准抽取指定条数真 MP4（不落盘大 tar）
+│   ├── extract_frames_macos.swift       # macOS 原生 AVFoundation 硬件加速抽帧辅助
+│   ├── run_api_baseline.py              # 零 GPU 通用 OpenAI 兼容多模态 API 推理脚本（支持 0 帧盲测与全三赛道）
 │   ├── build_prototype.py               # 一键转换 + 质检 + 导出标准 JSONL 原型
 │   └── evaluate_predictions.py          # 模型预测打分 CLI
 └── tests/
@@ -78,14 +80,27 @@ python3 scripts/build_prototype.py \
   --export-flat
 ```
 
-### 4. 可选：启用 Step 2（0 帧纯文本盲测去水）
-在 `build_prototype.py` 中直接传入本地 vLLM 或任意 OpenAI 兼容接口即可自动剔除不看视频就能蒙对的水题：
+### 4. 零 GPU 跑通用多模态 API 基线摸底（支持 0 帧盲测 vs. 视觉对照）
+支持任意 OpenAI 兼容视觉接口（如 `deepseek-flash`、Qwen-VL、GPT-4o、本地 vLLM 等）：
 ```bash
-python3 scripts/build_prototype.py \
-  --lvb raw_sources/longvideobench/lvb_val.json \
-  --etbench raw_sources/et_bench/etbench_txt_v1.0.json \
-  --ovo raw_sources/ovo_bench/data/ovo_bench_new.json \
-  --blind-api-base http://localhost:8000/v1 \
-  --blind-models Qwen2.5-72B-Instruct \
-  --out ov25_benchmark_proto
+# 0 帧纯文本盲测对照
+OPENAI_API_KEY=sk_xxx python3 scripts/run_api_baseline.py \
+  --bench-dir ov25_benchmark_proto \
+  --api-base https://api.deepseek.com/v1 \
+  --model deepseek-flash \
+  --tracks 1 3 --zero-frame \
+  --out ov25_benchmark_proto/runs/blind0f.jsonl
+
+# 全三赛道视觉摸底（Linux 自动用 ffmpeg，macOS 自动用原生 AVFoundation）
+OPENAI_API_KEY=sk_xxx python3 scripts/run_api_baseline.py \
+  --bench-dir ov25_benchmark_proto \
+  --api-base https://api.deepseek.com/v1 \
+  --model deepseek-flash \
+  --tracks 1 2 3 \
+  --out ov25_benchmark_proto/runs/visual.jsonl
+
+# 出分
+python3 scripts/evaluate_predictions.py \
+  --bench-dir ov25_benchmark_proto \
+  --preds ov25_benchmark_proto/runs/visual.jsonl
 ```

@@ -32,18 +32,20 @@ class OpenAICompatClient:
         api_base: str,
         api_key: str,
         model: str,
-        timeout_sec: float = 30.0,
+        timeout_sec: float = 90.0,
+        max_tokens: int = 2048,
     ) -> None:
         self.endpoint = api_base.rstrip("/") + "/chat/completions"
         self.api_key = api_key
         self.model = model
         self.timeout_sec = timeout_sec
+        self.max_tokens = max_tokens
 
     def __call__(self, prompt: str, system_prompt: str = BLIND_TEXT_SYSTEM_PROMPT) -> str:
         payload = {
             "model": self.model,
             "temperature": 0.0,
-            "max_tokens": 16,
+            "max_tokens": self.max_tokens,
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": prompt},
@@ -129,6 +131,7 @@ def run_blind_text_filter(
     dropped: List[OfflineSample] = []
     tested = 0
     errors = 0
+    unparsed = 0
 
     for sample in samples:
         if not sample.qa_format.startswith("mcq") or not sample.options or not sample.ground_truth.answer:
@@ -146,7 +149,9 @@ def run_blind_text_filter(
             try:
                 raw_out = solver(prompt)
                 pred_letter = extract_option_letter(raw_out, num_options=n_opts)
-                if pred_letter == gt_letter:
+                if pred_letter is None:
+                    unparsed += 1
+                elif pred_letter == gt_letter:
                     hits += 1
             except Exception:
                 errors += 1
@@ -173,6 +178,7 @@ def run_blind_text_filter(
         "mcq_tested": tested,
         "kept": len(kept),
         "dropped_shortcuts": len(dropped),
+        "unparsed_responses": unparsed,
         "solver_errors": errors,
         "shortcut_rate": round(len(dropped) / tested, 4) if tested else 0.0,
     }
