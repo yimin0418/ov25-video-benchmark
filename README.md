@@ -20,7 +20,8 @@
 │   └── eval/
 │       └── metrics.py                   # 三赛道评测指标（含 Raw / Unparsed / Retry 分离统计）
 ├── scripts/
-│   ├── download_prototype_sources.py    # 从 HuggingFace 拉取首批 3 个原型基准元数据
+│   ├── download_prototype_sources.py    # 拉取首批 3 个原型基准的标注 JSON（~7 MB）
+│   ├── fetch_prototype_videos.py        # 通过 HTTP Range 精准抽取指定条数真 MP4（不落盘大 tar）
 │   ├── build_prototype.py               # 一键转换 + 质检 + 导出标准 JSONL 原型
 │   └── evaluate_predictions.py          # 模型预测打分 CLI
 └── tests/
@@ -61,12 +62,18 @@ python3 scripts/download_prototype_sources.py --sources et_bench ovo_bench
 # https://huggingface.co/datasets/longvideobench/LongVideoBench
 HF_TOKEN=hf_xxx python3 scripts/download_prototype_sources.py --sources longvideobench
 
-# 构建原型（按 3-10 min 过滤，每源先抽 15 条视频）
+# 可选：通过 HTTP Range 直接从远端 tar 中精准抽取 45 条真 MP4（不落盘 250GB+ 完整包，约占 2.2 GB）
+HF_TOKEN=hf_xxx python3 scripts/fetch_prototype_videos.py \
+  --per-source 15 \
+  --max-file-mb 150 \
+  --out ov25_benchmark_proto
+
+# 构建原型（加上 --only-existing-videos 即可与本地已下载的 MP4 100% 一一对齐）
 python3 scripts/build_prototype.py \
   --lvb raw_sources/longvideobench/lvb_val.json \
   --etbench raw_sources/et_bench/etbench_txt_v1.0.json \
   --ovo raw_sources/ovo_bench/ovo_bench_new.json \
-  --max-videos-per-source 15 \
+  --only-existing-videos \
   --out ov25_benchmark_proto \
   --export-flat
 ```

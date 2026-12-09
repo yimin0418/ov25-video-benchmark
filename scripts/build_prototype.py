@@ -43,6 +43,11 @@ def parse_args() -> argparse.Namespace:
 
     parser.add_argument("--train-exclude-ids", type=str, default=None, help="Text file of OV25 train video IDs to exclude")
     parser.add_argument("--train-exclude-phashes", type=str, default=None, help="Text file of OV25 train video pHashes")
+    parser.add_argument(
+        "--only-existing-videos",
+        action="store_true",
+        help="Pin built annotations strictly to videos whose MP4 already exists under <out>/<video_path>",
+    )
 
     # Optional Step 2: 0-Frame Blind Filter via OpenAI-compatible API
     parser.add_argument("--blind-api-base", type=str, default=None, help="OpenAI-compatible API base URL for 0-frame blind test")
@@ -64,12 +69,14 @@ def main() -> None:
     t2_samples = []
     t3_sessions = []
 
+    max_vids_arg = None if args.only_existing_videos else args.max_videos_per_source
+
     if args.lvb:
         v, s = adapt_longvideobench(
             args.lvb,
             min_duration_sec=args.min_dur,
             max_duration_sec=args.max_dur,
-            max_videos=args.max_videos_per_source,
+            max_videos=max_vids_arg,
             seed=args.seed,
         )
         all_videos.extend(v)
@@ -80,7 +87,7 @@ def main() -> None:
             args.etbench,
             min_duration_sec=args.min_dur,
             max_duration_sec=args.max_dur,
-            max_videos=args.max_videos_per_source,
+            max_videos=max_vids_arg,
             seed=args.seed,
         )
         all_videos.extend(v)
@@ -91,11 +98,22 @@ def main() -> None:
             args.ovo,
             min_duration_sec=args.min_dur,
             max_duration_sec=args.max_dur,
-            max_videos=args.max_videos_per_source,
+            max_videos=max_vids_arg,
             seed=args.seed,
         )
         all_videos.extend(v)
         t3_sessions.extend(s)
+
+    if args.only_existing_videos:
+        out_root = Path(args.out)
+        existing_videos = [
+            v for v in all_videos if (out_root / v.video_path).exists() and (out_root / v.video_path).stat().st_size > 10_000
+        ]
+        existing_ids = {v.video_id for v in existing_videos}
+        all_videos = existing_videos
+        t1_samples = [s for s in t1_samples if s.video_id in existing_ids]
+        t2_samples = [s for s in t2_samples if s.video_id in existing_ids]
+        t3_sessions = [s for s in t3_sessions if s.video_id in existing_ids]
 
     # Step 1: Deterministic QC & Deduplication
     qc = run_step1_qc(
